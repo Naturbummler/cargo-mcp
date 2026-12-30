@@ -72,6 +72,10 @@ Create a **single-tenant** app registration for the pilot:
    `ENTRA_CLIENT_SECRET`.
 5. For production, set **Assignment required?** on the Enterprise Application
    and assign only the approved users or group.
+6. To separate read and write access, add two app roles for users and groups
+   with the values `Lesen` (read) and `Schreiben` (write), assign every user or
+   group one of them, and then set `ENTRA_ROLES_ENFORCED=true`. See
+   [Access by role](#access-by-role).
 
 The app registration callback is the MCP server's `/auth/callback`. Claude's
 hosted callback `https://claude.ai/api/mcp/auth_callback` is registered
@@ -129,6 +133,26 @@ tokens or credentials. `create_order` must not appear while
 `CARGOBOARD_ENABLE_WRITE_TOOLS=true`. Quotations remain available because they
 are explicitly allowed for the pilot. Do not enable order creation without a
 separate operational approval.
+
+### Access by role
+
+With `ENTRA_ROLES_ENFORCED=true` the server reads the `roles` claim of the
+validated Entra access token on every request:
+
+| App role | Tools |
+| --- | --- |
+| `Lesen` | read-only tools: listing, details, labels |
+| `Schreiben` | all tools, including `create_quotation` |
+| none | no tools |
+
+Tools outside the role are hidden, and direct calls to them are refused.
+`create_order` additionally still needs `CARGOBOARD_ENABLE_WRITE_TOOLS=true`.
+The default is `false`, which gives every signed-in user all exposed tools.
+
+Assign the roles **before** turning the switch on; users without a role lose
+access immediately. Role changes reach the server when the Entra access token
+is renewed, usually after 60 to 90 minutes. If a freshly assigned role does not
+show up, disconnect and reconnect the connector.
 
 ### Discovering order and quotation IDs
 
