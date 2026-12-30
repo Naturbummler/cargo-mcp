@@ -1,7 +1,11 @@
 import asyncio
 import importlib
+import json
 import os
+import subprocess
+import sys
 import unittest
+from pathlib import Path
 from unittest.mock import AsyncMock, patch
 
 from starlette.testclient import TestClient
@@ -77,6 +81,31 @@ class CargoboardServerTests(unittest.TestCase):
 
         self.assertTrue(tools["list_orders"].annotations.readOnlyHint)
         self.assertTrue(tools["list_quotations"].annotations.readOnlyHint)
+
+    def test_role_check_is_opt_in(self):
+        script = (
+            "import asyncio, json, server\n"
+            "from fastmcp import Client\n"
+            "async def run():\n"
+            "    async with Client(server.app) as mcp:\n"
+            "        return [tool.name for tool in await mcp.list_tools()]\n"
+            "print(json.dumps(asyncio.run(run())))"
+        )
+        for value, visible in (("false", True), ("true", False)):
+            with self.subTest(value=value):
+                result = subprocess.run(
+                    [sys.executable, "-W", "ignore", "-c", script],
+                    cwd=Path(__file__).resolve().parent.parent,
+                    env={**os.environ, "ENTRA_ROLES_ENFORCED": value},
+                    capture_output=True,
+                    text=True,
+                    check=True,
+                )
+                names = json.loads(result.stdout.strip().splitlines()[-1])
+                self.assertEqual("list_orders" in names, visible)
+                if not visible:
+                    # No signed-in user means no role and therefore no tools.
+                    self.assertEqual(names, [])
 
     def test_list_query_parameters_are_bounded_and_mapped(self):
         params = self.server._list_query_params(

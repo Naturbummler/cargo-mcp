@@ -64,6 +64,7 @@ from starlette.requests import Request
 from starlette.responses import PlainTextResponse
 
 from auth_config import build_entra_provider
+from roles import EntraRoleMiddleware
 
 # Load environment variables from .env file
 load_dotenv()
@@ -348,6 +349,11 @@ app = FastMCP(
     tasks=False,
 )
 config = CargoboardConfig.from_env()
+
+# Opt-in so that a deployment never locks users out before roles are assigned.
+if _env_flag("ENTRA_ROLES_ENFORCED"):
+    app.add_middleware(EntraRoleMiddleware())
+    logger.info("Entra app roles are enforced")
 
 logger.info("Cargoboard MCP server configured")
 

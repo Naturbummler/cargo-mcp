@@ -16,7 +16,7 @@ WORKDIR /app
 COPY pyproject.toml uv.lock README.md ./
 RUN uv sync --frozen --no-dev --no-install-project
 
-COPY server.py auth_config.py ./
+COPY server.py auth_config.py roles.py ./
 RUN chown -R app:app /app
 
 USER app
